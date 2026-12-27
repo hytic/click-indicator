@@ -1,0 +1,172 @@
+{
+	"geode": "6.2.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "hytic.click-indicator",
+	"name": "Click Indicator",
+	"version": "v1.1.0",
+	"developer": "hytic",
+	"description": "Shows when to click using a macro, plus your own clicks and CPS.",
+	"settings": {
+		"guide-title": {
+			"type": "title",
+			"name": "When To Click"
+		},
+		"guide-enabled": {
+			"type": "bool",
+			"name": "Show When To Click",
+			"description": "Shows the clicks from a macro. Bloodbath is included. For other levels, put a .gdr2 macro in this mod's config folder.",
+			"default": true
+		},
+		"guide-position": {
+			"type": "string",
+			"name": "Guide Position",
+			"default": "Top",
+			"one-of": [
+				"Top",
+				"Bottom"
+			]
+		},
+		"guide-scale": {
+			"type": "float",
+			"name": "Guide Size",
+			"default": 1.0,
+			"min": 0.5,
+			"max": 2.0,
+			"control": {
+				"slider-step": 0.05,
+				"arrow-step": 0.1
+			}
+		},
+		"guide-lookahead": {
+			"type": "float",
+			"name": "Seconds Ahead",
+			"description": "How early you see each click. Lower spreads the bars out more.",
+			"default": 1.5,
+			"min": 0.5,
+			"max": 4.0,
+			"control": {
+				"slider-step": 0.1,
+				"arrow-step": 0.1
+			}
+		},
+		"guide-offset": {
+			"type": "int",
+			"name": "Timing Offset (ms)",
+			"description": "Higher makes the bars and ticks come earlier.",
+			"default": 0,
+			"min": -300,
+			"max": 300
+		},
+		"guide-sound": {
+			"type": "bool",
+			"name": "Tick Sound",
+			"description": "Plays a tick at every click.",
+			"default": true
+		},
+		"guide-volume": {
+			"type": "float",
+			"name": "Tick Volume",
+			"default": 0.8,
+			"min": 0.0,
+			"max": 1.0,
+			"control": {
+				"slider-step": 0.05,
+				"arrow-step": 0.1
+			}
+		},
+		"clicks-title": {
+			"type": "title",
+			"name": "Your Clicks"
+		},
+		"enabled": {
+			"type": "bool",
+			"name": "Show Your Clicks",
+			"description": "Lights up a box while you click.",
+			"default": true
+		},
+		"look-title": {
+			"type": "title",
+			"name": "Look"
+		},
+		"position": {
+			"type": "string",
+			"name": "Position",
+			"description": "Which corner the indicator sits in.",
+			"default": "Bottom Left",
+			"one-of": [
+				"Bottom Left",
+				"Bottom Right",
+				"Top Left",
+				"Top Right"
+			]
+		},
+		"scale": {
+			"type": "float",
+			"name": "Size",
+			"default": 1.0,
+			"min": 0.5,
+			"max": 2.0,
+			"control": {
+				"slider-step": 0.05,
+				"arrow-step": 0.1
+			}
+		},
+		"opacity": {
+			"type": "int",
+			"name": "Opacity",
+			"description": "How see-through the buttons are (255 is solid).",
+			"default": 200,
+			"min": 30,
+			"max": 255
+		},
+		"p1-color": {
+			"type": "rgb",
+			"name": "Player 1 Color",
+			"description": "Color of a button while player 1 holds it.",
+			"default": "#00ff80"
+		},
+		"p2-color": {
+			"type": "rgb",
+			"name": "Player 2 Color",
+			"description": "Color of a button while player 2 holds it.",
+			"default": "#00c8ff"
+		},
+		"stats-title": {
+			"type": "title",
+			"name": "Stats"
+		},
+		"show-cps": {
+			"type": "bool",
+			"name": "Show CPS",
+			"description": "Show your clicks in the last second.",
+			"default": true
+		},
+		"show-total": {
+			"type": "bool",
+			"name": "Show Click Count",
+			"default": true
+		},
+		"reset-on-attempt": {
+			"type": "bool",
+			"name": "Reset Count Each Attempt",
+			"description": "Set the click count back to 0 when you die or restart.",
+			"default": true
+		}
+	},
+	"tags": [
+		"utility",
+		"gameplay",
+		"interface"
+	],
+	"resources": {
+		"files": [
+			"resources/*.gdr2",
+			"resources/*.ogg"
+		]
+	}
+}
