@@ -13,6 +13,8 @@ namespace {
     constexpr float MARGIN = 12.f;      // distance from the screen edge
     constexpr double HOLD = 0.1;        // shorter clicks are drawn as plain taps
     constexpr std::size_t MAX_NOTES = 64;
+    // osu!mania: a note is visible for 11485 ms divided by the scroll speed.
+    constexpr double MANIA_TIME = 11.485;
 
     MacroGuide* s_current = nullptr;
 
@@ -69,7 +71,7 @@ bool MacroGuide::init(Macro macro, bool twoPlayer) {
     auto mod = Mod::get();
     m_macro = std::move(macro);
     m_offset = mod->getSettingValue<int64_t>("guide-offset") / 1000.0;
-    m_lookahead = mod->getSettingValue<double>("lane-seconds");
+    m_lookahead = MANIA_TIME / static_cast<double>(mod->getSettingValue<int64_t>("scroll-speed"));
     m_sound = mod->getSettingValue<bool>("guide-sound");
     m_volume = static_cast<float>(mod->getSettingValue<double>("guide-volume"));
     m_colors[0] = mod->getSettingValue<ccColor3B>("p1-color");

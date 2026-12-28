@@ -44,7 +44,7 @@ protected:
     std::size_t m_nextTick = 0; // next click that hasn't made a sound yet
     double m_lastTime = 0.0;
     double m_offset = 0.0;      // seconds
-    double m_lookahead = 1.0;   // seconds
+    double m_lookahead = 0.36;  // seconds a note takes to fall
     bool m_sound = true;
     float m_volume = 1.f;
     cocos2d::ccColor3B m_colors[2] {};

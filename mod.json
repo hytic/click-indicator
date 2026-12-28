@@ -8,7 +8,7 @@
 	},
 	"id": "hytic.click-indicator",
 	"name": "Click Indicator",
-	"version": "v1.2.0",
+	"version": "v1.2.1",
 	"developer": "hytic",
 	"description": "Shows when to click using a macro, plus your own clicks and CPS.",
 	"settings": {
@@ -43,17 +43,13 @@
 				"arrow-step": 0.1
 			}
 		},
-		"lane-seconds": {
-			"type": "float",
-			"name": "Fall Time (seconds)",
-			"description": "How long a note takes to fall. Lower is faster and spreads the notes out more.",
-			"default": 1.0,
-			"min": 0.3,
-			"max": 3.0,
-			"control": {
-				"slider-step": 0.05,
-				"arrow-step": 0.1
-			}
+		"scroll-speed": {
+			"type": "int",
+			"name": "Scroll Speed",
+			"description": "Same scale as osu!mania. Higher is faster.",
+			"default": 32,
+			"min": 1,
+			"max": 40
 		},
 		"lane-darkness": {
 			"type": "int",
