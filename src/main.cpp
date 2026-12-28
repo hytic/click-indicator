@@ -13,9 +13,10 @@ class $modify(PlayLayer) {
 
         if (!m_uiLayer) return;
 
+        bool const twoPlayer = m_levelSettings && m_levelSettings->m_twoPlayerMode;
         if (Mod::get()->getSettingValue<bool>("guide-enabled")) {
             if (auto macro = MacroGuide::findMacro(m_level)) {
-                if (auto guide = MacroGuide::create(std::move(*macro))) {
+                if (auto guide = MacroGuide::create(std::move(*macro), twoPlayer)) {
                     m_uiLayer->addChild(guide, 100);
                 }
             }
@@ -23,7 +24,6 @@ class $modify(PlayLayer) {
 
         if (!Mod::get()->getSettingValue<bool>("enabled")) return;
 
-        bool const twoPlayer = m_levelSettings && m_levelSettings->m_twoPlayerMode;
         if (auto indicator = ClickIndicator::create(m_isPlatformer, twoPlayer)) {
             m_uiLayer->addChild(indicator, 100);
         }
@@ -38,6 +38,7 @@ class $modify(PlayLayer) {
     void resetLevel() {
         // Before the original, so a press the game carries into the new attempt still shows.
         if (auto indicator = ClickIndicator::get()) indicator->onNewAttempt();
+        if (auto guide = MacroGuide::get()) guide->releaseAll();
         PlayLayer::resetLevel();
     }
 
@@ -45,6 +46,7 @@ class $modify(PlayLayer) {
         PlayLayer::pauseGame(unfocused);
         // Releases made while paused never reach the level, so clear them here.
         if (auto indicator = ClickIndicator::get()) indicator->releaseAll();
+        if (auto guide = MacroGuide::get()) guide->releaseAll();
     }
 };
 
@@ -55,6 +57,7 @@ class $modify(GJBaseGameLayer) {
 
         // Skip the editor's playtest mode, which uses this function too.
         if (static_cast<GJBaseGameLayer*>(PlayLayer::get()) != this) return;
+        if (auto guide = MacroGuide::get()) guide->onButton(down, button, isPlayer1);
         if (auto indicator = ClickIndicator::get()) {
             indicator->onButton(down, button, isPlayer1);
         }

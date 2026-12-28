@@ -8,7 +8,7 @@
 	},
 	"id": "hytic.click-indicator",
 	"name": "Click Indicator",
-	"version": "v1.1.0",
+	"version": "v1.2.0",
 	"developer": "hytic",
 	"description": "Shows when to click using a macro, plus your own clicks and CPS.",
 	"settings": {
@@ -22,18 +22,19 @@
 			"description": "Shows the clicks from a macro. Bloodbath is included. For other levels, put a .gdr2 macro in this mod's config folder.",
 			"default": true
 		},
-		"guide-position": {
+		"lane-position": {
 			"type": "string",
-			"name": "Guide Position",
-			"default": "Top",
+			"name": "Lane Position",
+			"default": "Right",
 			"one-of": [
-				"Top",
-				"Bottom"
+				"Left",
+				"Center",
+				"Right"
 			]
 		},
 		"guide-scale": {
 			"type": "float",
-			"name": "Guide Size",
+			"name": "Lane Size",
 			"default": 1.0,
 			"min": 0.5,
 			"max": 2.0,
@@ -42,22 +43,30 @@
 				"arrow-step": 0.1
 			}
 		},
-		"guide-lookahead": {
+		"lane-seconds": {
 			"type": "float",
-			"name": "Seconds Ahead",
-			"description": "How early you see each click. Lower spreads the bars out more.",
-			"default": 1.5,
-			"min": 0.5,
-			"max": 4.0,
+			"name": "Fall Time (seconds)",
+			"description": "How long a note takes to fall. Lower is faster and spreads the notes out more.",
+			"default": 1.0,
+			"min": 0.3,
+			"max": 3.0,
 			"control": {
-				"slider-step": 0.1,
+				"slider-step": 0.05,
 				"arrow-step": 0.1
 			}
+		},
+		"lane-darkness": {
+			"type": "int",
+			"name": "Lane Darkness",
+			"description": "How dark the lane's background is (0 is invisible).",
+			"default": 140,
+			"min": 0,
+			"max": 255
 		},
 		"guide-offset": {
 			"type": "int",
 			"name": "Timing Offset (ms)",
-			"description": "Higher makes the bars and ticks come earlier.",
+			"description": "Higher makes the notes and ticks come earlier.",
 			"default": 0,
 			"min": -300,
 			"max": 300

@@ -4,7 +4,8 @@ Geode mod for Geometry Dash 2.2091 (Geode 6.2.0 or newer). Shows when to click u
 plus your own clicks, CPS and click count.
 
 ## The guide
-Bars slide toward a white line. Click when a bar touches it, hold until the bar runs out.
+Notes fall like osu!mania with downscroll. Click when a note lands on the line at the bottom,
+and hold while it has a tail.
 A Bloodbath macro (ID 10565740, by gamerkal2014gd) is included. For other levels, put a `.gdr2` macro
 in the mod's config folder. It is matched by the level ID or name saved in the macro.
 Play from 0%. If the timing feels early or late, change "Timing Offset" in the settings.

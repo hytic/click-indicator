@@ -5,11 +5,14 @@
 using namespace geode::prelude;
 
 namespace {
-    constexpr float WIDTH = 260.f;  // whole lane
-    constexpr float HEIGHT = 22.f;
-    constexpr float LINE_X = 30.f;  // where the "click now" line is
-    constexpr float MIN_BAR = 3.f;  // so very short clicks can still be seen
-    constexpr std::size_t MAX_BARS = 48;
+    constexpr float LANE = 44.f;        // width of a lane
+    constexpr float LANE_GAP = 4.f;
+    constexpr float KEY = 26.f;         // height of the key under the hit line
+    constexpr float HEAD = 9.f;         // height of a note
+    constexpr float PAD = 3.f;          // space between a note and the lane's sides
+    constexpr float MARGIN = 12.f;      // distance from the screen edge
+    constexpr double HOLD = 0.1;        // shorter clicks are drawn as plain taps
+    constexpr std::size_t MAX_NOTES = 64;
 
     MacroGuide* s_current = nullptr;
 
@@ -46,9 +49,9 @@ MacroGuide* MacroGuide::get() {
     return s_current;
 }
 
-MacroGuide* MacroGuide::create(Macro macro) {
+MacroGuide* MacroGuide::create(Macro macro, bool twoPlayer) {
     auto ret = new MacroGuide();
-    if (ret->init(std::move(macro))) {
+    if (ret->init(std::move(macro), twoPlayer)) {
         ret->autorelease();
         return ret;
     }
@@ -60,38 +63,59 @@ MacroGuide::~MacroGuide() {
     if (s_current == this) s_current = nullptr;
 }
 
-bool MacroGuide::init(Macro macro) {
+bool MacroGuide::init(Macro macro, bool twoPlayer) {
     if (!CCNode::init()) return false;
 
     auto mod = Mod::get();
     m_macro = std::move(macro);
     m_offset = mod->getSettingValue<int64_t>("guide-offset") / 1000.0;
-    m_lookahead = mod->getSettingValue<double>("guide-lookahead");
+    m_lookahead = mod->getSettingValue<double>("lane-seconds");
     m_sound = mod->getSettingValue<bool>("guide-sound");
     m_volume = static_cast<float>(mod->getSettingValue<double>("guide-volume"));
     m_colors[0] = mod->getSettingValue<ccColor3B>("p1-color");
     m_colors[1] = mod->getSettingValue<ccColor3B>("p2-color");
 
-    auto background = CCLayerColor::create({ 0, 0, 0, 120 }, WIDTH, HEIGHT);
-    this->addChild(background);
+    auto const win = CCDirector::get()->getWinSize();
+    float const scale = static_cast<float>(mod->getSettingValue<double>("guide-scale"));
+    int const laneCount = twoPlayer ? 2 : 1;
+    float const width = laneCount * LANE + (laneCount - 1) * LANE_GAP;
+    // The lane always fills the screen from top to bottom, whatever its size is set to.
+    m_height = win.height / scale - KEY;
 
-    for (std::size_t i = 0; i < MAX_BARS; i++) {
-        auto bar = CCLayerColor::create({ 255, 255, 255, 230 }, MIN_BAR, HEIGHT - 8.f);
-        bar->setVisible(false);
-        this->addChild(bar, 1);
-        m_bars.push_back(bar);
+    auto const darkness = static_cast<GLubyte>(mod->getSettingValue<int64_t>("lane-darkness"));
+    for (int i = 0; i < laneCount; i++) {
+        float const x = i * (LANE + LANE_GAP);
+        auto background = CCLayerColor::create({ 0, 0, 0, darkness }, LANE, KEY + m_height);
+        background->setPosition({ x, 0.f });
+        this->addChild(background);
+
+        Lane lane;
+        lane.key = CCLayerColor::create({ 60, 60, 60, 200 }, LANE, KEY);
+        lane.key->setPosition({ x, 0.f });
+        this->addChild(lane.key, 3);
+        lane.line = CCLayerColor::create({ 255, 255, 255, 255 }, LANE, 2.f);
+        lane.line->setPosition({ x, KEY - 2.f });
+        this->addChild(lane.line, 4);
+        m_lanes.push_back(lane);
     }
 
-    m_line = CCLayerColor::create({ 255, 255, 255, 255 }, 2.f, HEIGHT + 6.f);
-    m_line->setPosition({ LINE_X - 2.f, -3.f });
-    this->addChild(m_line, 2);
+    for (std::size_t i = 0; i < MAX_NOTES; i++) {
+        Note note;
+        note.body = CCLayerColor::create({ 255, 255, 255, 120 }, LANE - PAD * 4, HEAD);
+        note.head = CCLayerColor::create({ 255, 255, 255, 255 }, LANE - PAD * 2, HEAD);
+        note.body->setVisible(false);
+        note.head->setVisible(false);
+        this->addChild(note.body, 1);
+        this->addChild(note.head, 2);
+        m_notes.push_back(note);
+    }
 
-    auto const win = CCDirector::get()->getWinSize();
-    bool const top = mod->getSettingValue<std::string>("guide-position") == "Top";
-    this->setContentSize({ WIDTH, HEIGHT });
-    this->setAnchorPoint({ .5f, .5f });
-    this->setScale(static_cast<float>(mod->getSettingValue<double>("guide-scale")));
-    this->setPosition({ win.width / 2, top ? win.height - 40.f : 35.f });
+    auto const position = mod->getSettingValue<std::string>("lane-position");
+    float const side = position == "Left" ? 0.f : position == "Center" ? .5f : 1.f;
+    this->setContentSize({ width, KEY + m_height });
+    this->setAnchorPoint({ side, 0.f });
+    this->setScale(scale);
+    this->setPosition({ MARGIN + (win.width - MARGIN * 2) * side, 0.f });
 
     this->setID("macro-guide"_spr);
     s_current = this;
@@ -124,28 +148,66 @@ void MacroGuide::updateTime(double levelTime) {
         FMODAudioEngine::get()->playEffect("tick.ogg"_spr, 1.f, 0.f, m_volume);
     }
 
-    float const pixelsPerSecond = (WIDTH - LINE_X) / static_cast<float>(m_lookahead);
+    float const speed = m_height / static_cast<float>(m_lookahead);
     std::size_t used = 0;
-    bool hold = false;
-    for (std::size_t i = m_first; i < clicks.size() && used < m_bars.size(); i++) {
+    bool hit[2] {};
+    for (std::size_t i = m_first; i < clicks.size() && used < m_notes.size(); i++) {
         auto const& click = clicks[i];
         if (click.press > now + m_lookahead) break;
         if (click.release < now) continue;
-        if (click.press <= now) hold = true;
 
-        // A bar that's being held shrinks into the line instead of going past it.
-        float const left = LINE_X + static_cast<float>(std::max(click.press - now, 0.0)) * pixelsPerSecond;
-        float const right = LINE_X + static_cast<float>(click.release - now) * pixelsPerSecond;
-        float const width = std::min(std::max(right - left, MIN_BAR), WIDTH - left);
-        if (width <= 0.f) continue;
+        int const lane = m_lanes.size() == 2 && click.player2 ? 1 : 0;
+        if (click.press <= now) hit[lane] = true;
 
-        auto bar = m_bars[used++];
-        bar->setVisible(true);
-        bar->setPosition({ left, 4.f });
-        bar->changeWidth(width);
-        bar->setColor(m_colors[click.player2 ? 1 : 0]);
+        // Notes land with their bottom edge on the line. A note that's being held
+        // stays there while its tail runs out.
+        float const x = lane * (LANE + LANE_GAP);
+        float const top = KEY + m_height;
+        float const y = KEY + static_cast<float>(std::max(click.press - now, 0.0)) * speed;
+        float const headHeight = std::min(HEAD, top - y);
+        if (headHeight <= 0.f) continue;
+
+        auto& note = m_notes[used++];
+        auto const color = m_colors[click.player2 ? 1 : 0];
+        note.head->setVisible(true);
+        note.head->setPosition({ x + PAD, y });
+        note.head->changeHeight(headHeight);
+        note.head->setColor(color);
+
+        float const end = std::min(KEY + static_cast<float>(click.release - now) * speed, top);
+        bool const hasTail = click.release - click.press >= HOLD && end > y + HEAD;
+        note.body->setVisible(hasTail);
+        if (hasTail) {
+            note.body->setPosition({ x + PAD * 2, y + HEAD });
+            note.body->changeHeight(end - y - HEAD);
+            note.body->setColor(color);
+        }
     }
-    for (; used < m_bars.size(); used++) m_bars[used]->setVisible(false);
+    for (; used < m_notes.size(); used++) {
+        m_notes[used].head->setVisible(false);
+        m_notes[used].body->setVisible(false);
+    }
 
-    m_line->setColor(hold ? ccColor3B { 255, 255, 0 } : ccColor3B { 255, 255, 255 });
+    for (std::size_t i = 0; i < m_lanes.size(); i++) {
+        m_lanes[i].line->setColor(hit[i] ? ccColor3B { 255, 255, 0 } : ccColor3B { 255, 255, 255 });
+    }
+}
+
+void MacroGuide::onButton(bool down, int button, bool isPlayer1) {
+    if (button != 1) return; // only jump has a lane
+    m_held[isPlayer1 ? 0 : 1] = down;
+    this->refreshKeys();
+}
+
+void MacroGuide::releaseAll() {
+    m_held[0] = m_held[1] = false;
+    this->refreshKeys();
+}
+
+void MacroGuide::refreshKeys() {
+    for (std::size_t i = 0; i < m_lanes.size(); i++) {
+        // With one lane, either player's button lights it up.
+        bool const held = m_lanes.size() == 2 ? m_held[i] : m_held[0] || m_held[1];
+        m_lanes[i].key->setColor(held ? m_colors[i] : ccColor3B { 60, 60, 60 });
+    }
 }
