@@ -4,7 +4,7 @@
 #include "Macro.hpp"
 
 // Shows a macro's clicks as falling notes, like osu!mania with downscroll.
-// Click when a note lands on the line at the bottom.
+// Click when a note lines up with the ring at the bottom.
 // This only draws and plays a sound. It never presses anything.
 class MacroGuide : public cocos2d::CCNode {
 public:
@@ -17,7 +17,7 @@ public:
 
     // `levelTime` is how many seconds the current attempt has been going.
     void updateTime(double levelTime);
-    // Lights up the key at the bottom of the lane while you hold a button.
+    // Fills in the ring at the bottom of the lane while you hold a button.
     void onButton(bool down, int button, bool isPlayer1);
     void releaseAll();
 
@@ -26,12 +26,13 @@ protected:
 
     Macro m_macro;
     struct Note {
-        cocos2d::CCLayerColor* head = nullptr;
+        cocos2d::CCSprite* head = nullptr;
         cocos2d::CCLayerColor* body = nullptr; // the tail of a hold
+        cocos2d::CCSprite* end = nullptr;      // the tail's round end
     };
     struct Lane {
-        cocos2d::CCLayerColor* key = nullptr;
-        cocos2d::CCLayerColor* line = nullptr;
+        cocos2d::CCSprite* ring = nullptr;
+        cocos2d::CCSprite* press = nullptr; // shown inside the ring while you hold
     };
 
     void refreshKeys();
@@ -39,7 +40,7 @@ protected:
     std::vector<Note> m_notes; // reused for whichever clicks are visible
     std::vector<Lane> m_lanes; // two lanes in 2-player levels, otherwise one
     bool m_held[2] {};
-    float m_height = 0.f;      // how far notes fall
+    float m_height = 0.f;      // from the ring up to the top of the screen
     std::size_t m_first = 0;    // first click that isn't over yet
     std::size_t m_nextTick = 0; // next click that hasn't made a sound yet
     double m_lastTime = 0.0;

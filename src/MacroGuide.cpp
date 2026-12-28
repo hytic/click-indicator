@@ -5,11 +5,11 @@
 using namespace geode::prelude;
 
 namespace {
-    constexpr float LANE = 44.f;        // width of a lane
+    constexpr float LANE = 52.f;        // width of a lane
     constexpr float LANE_GAP = 4.f;
-    constexpr float KEY = 26.f;         // height of the key under the hit line
-    constexpr float HEAD = 9.f;         // height of a note
-    constexpr float PAD = 3.f;          // space between a note and the lane's sides
+    constexpr float RING_Y = 38.f;      // height of the ring's middle
+    constexpr float RADIUS = 21.f;      // of a note, matches the pictures in resources/
+    constexpr float TAIL = 34.f;        // width of a hold's tail
     constexpr float MARGIN = 12.f;      // distance from the screen edge
     constexpr double HOLD = 0.1;        // shorter clicks are drawn as plain taps
     constexpr std::size_t MAX_NOTES = 64;
@@ -68,6 +68,12 @@ MacroGuide::~MacroGuide() {
 bool MacroGuide::init(Macro macro, bool twoPlayer) {
     if (!CCNode::init()) return false;
 
+    for (auto name : { "note.png"_spr, "disc.png"_spr, "ring.png"_spr }) {
+        if (CCSprite::create(name)) continue;
+        log::error("Couldn't load {}, so the guide is off", name);
+        return false;
+    }
+
     auto mod = Mod::get();
     m_macro = std::move(macro);
     m_offset = mod->getSettingValue<int64_t>("guide-offset") / 1000.0;
@@ -82,39 +88,46 @@ bool MacroGuide::init(Macro macro, bool twoPlayer) {
     int const laneCount = twoPlayer ? 2 : 1;
     float const width = laneCount * LANE + (laneCount - 1) * LANE_GAP;
     // The lane always fills the screen from top to bottom, whatever its size is set to.
-    m_height = win.height / scale - KEY;
+    m_height = win.height / scale - RING_Y;
 
     auto const darkness = static_cast<GLubyte>(mod->getSettingValue<int64_t>("lane-darkness"));
     for (int i = 0; i < laneCount; i++) {
         float const x = i * (LANE + LANE_GAP);
-        auto background = CCLayerColor::create({ 0, 0, 0, darkness }, LANE, KEY + m_height);
+        auto background = CCLayerColor::create({ 0, 0, 0, darkness }, LANE, RING_Y + m_height);
         background->setPosition({ x, 0.f });
         this->addChild(background);
 
+        CCPoint const middle { x + LANE / 2, RING_Y };
         Lane lane;
-        lane.key = CCLayerColor::create({ 60, 60, 60, 200 }, LANE, KEY);
-        lane.key->setPosition({ x, 0.f });
-        this->addChild(lane.key, 3);
-        lane.line = CCLayerColor::create({ 255, 255, 255, 255 }, LANE, 2.f);
-        lane.line->setPosition({ x, KEY - 2.f });
-        this->addChild(lane.line, 4);
+        lane.press = CCSprite::create("disc.png"_spr);
+        lane.press->setPosition(middle);
+        lane.press->setOpacity(130);
+        lane.press->setVisible(false);
+        this->addChild(lane.press, 1);
+        lane.ring = CCSprite::create("ring.png"_spr);
+        lane.ring->setPosition(middle);
+        this->addChild(lane.ring, 4);
         m_lanes.push_back(lane);
     }
 
     for (std::size_t i = 0; i < MAX_NOTES; i++) {
         Note note;
-        note.body = CCLayerColor::create({ 255, 255, 255, 120 }, LANE - PAD * 4, HEAD);
-        note.head = CCLayerColor::create({ 255, 255, 255, 255 }, LANE - PAD * 2, HEAD);
+        note.body = CCLayerColor::create({ 255, 255, 255, 255 }, TAIL, 1.f);
+        note.end = CCSprite::create("disc.png"_spr);
+        note.end->setScale(TAIL / (RADIUS * 2));
+        note.head = CCSprite::create("note.png"_spr);
         note.body->setVisible(false);
+        note.end->setVisible(false);
         note.head->setVisible(false);
-        this->addChild(note.body, 1);
-        this->addChild(note.head, 2);
+        this->addChild(note.body, 2);
+        this->addChild(note.end, 2);
+        this->addChild(note.head, 3);
         m_notes.push_back(note);
     }
 
-    auto const position = mod->getSettingValue<std::string>("lane-position");
+    auto const position = mod->getSettingValue<std::string>("lane-place");
     float const side = position == "Left" ? 0.f : position == "Center" ? .5f : 1.f;
-    this->setContentSize({ width, KEY + m_height });
+    this->setContentSize({ width, RING_Y + m_height });
     this->setAnchorPoint({ side, 0.f });
     this->setScale(scale);
     this->setPosition({ MARGIN + (win.width - MARGIN * 2) * side, 0.f });
@@ -151,47 +164,54 @@ void MacroGuide::updateTime(double levelTime) {
     }
 
     float const speed = m_height / static_cast<float>(m_lookahead);
+    // Also draw notes that are only partly on screen at the top.
+    double const visible = (m_height + RADIUS) / speed;
     std::size_t used = 0;
     bool hit[2] {};
     for (std::size_t i = m_first; i < clicks.size() && used < m_notes.size(); i++) {
         auto const& click = clicks[i];
-        if (click.press > now + m_lookahead) break;
+        if (click.press > now + visible) break;
         if (click.release < now) continue;
 
         int const lane = m_lanes.size() == 2 && click.player2 ? 1 : 0;
         if (click.press <= now) hit[lane] = true;
 
-        // Notes land with their bottom edge on the line. A note that's being held
-        // stays there while its tail runs out.
-        float const x = lane * (LANE + LANE_GAP);
-        float const top = KEY + m_height;
-        float const y = KEY + static_cast<float>(std::max(click.press - now, 0.0)) * speed;
-        float const headHeight = std::min(HEAD, top - y);
-        if (headHeight <= 0.f) continue;
+        // A note's middle meets the ring's middle exactly at the click. A note that's
+        // being held stays there while its tail runs out.
+        float const x = lane * (LANE + LANE_GAP) + LANE / 2;
+        float const y = RING_Y + static_cast<float>(std::max(click.press - now, 0.0)) * speed;
 
         auto& note = m_notes[used++];
         auto const color = m_colors[click.player2 ? 1 : 0];
         note.head->setVisible(true);
-        note.head->setPosition({ x + PAD, y });
-        note.head->changeHeight(headHeight);
+        note.head->setPosition({ x, y });
         note.head->setColor(color);
 
-        float const end = std::min(KEY + static_cast<float>(click.release - now) * speed, top);
-        bool const hasTail = click.release - click.press >= HOLD && end > y + HEAD;
+        bool const hasTail = click.release - click.press >= HOLD;
         note.body->setVisible(hasTail);
+        note.end->setVisible(hasTail);
         if (hasTail) {
-            note.body->setPosition({ x + PAD * 2, y + HEAD });
-            note.body->changeHeight(end - y - HEAD);
-            note.body->setColor(color);
+            float const end = RING_Y + static_cast<float>(click.release - now) * speed;
+            ccColor3B const dark {
+                static_cast<GLubyte>(color.r / 2),
+                static_cast<GLubyte>(color.g / 2),
+                static_cast<GLubyte>(color.b / 2)
+            };
+            note.body->setPosition({ x - TAIL / 2, y });
+            note.body->changeHeight(std::max(end - y, 0.f));
+            note.body->setColor(dark);
+            note.end->setPosition({ x, end });
+            note.end->setColor(dark);
         }
     }
     for (; used < m_notes.size(); used++) {
         m_notes[used].head->setVisible(false);
         m_notes[used].body->setVisible(false);
+        m_notes[used].end->setVisible(false);
     }
 
     for (std::size_t i = 0; i < m_lanes.size(); i++) {
-        m_lanes[i].line->setColor(hit[i] ? ccColor3B { 255, 255, 0 } : ccColor3B { 255, 255, 255 });
+        m_lanes[i].ring->setColor(hit[i] ? ccColor3B { 255, 255, 0 } : ccColor3B { 255, 255, 255 });
     }
 }
 
@@ -210,6 +230,7 @@ void MacroGuide::refreshKeys() {
     for (std::size_t i = 0; i < m_lanes.size(); i++) {
         // With one lane, either player's button lights it up.
         bool const held = m_lanes.size() == 2 ? m_held[i] : m_held[0] || m_held[1];
-        m_lanes[i].key->setColor(held ? m_colors[i] : ccColor3B { 60, 60, 60 });
+        m_lanes[i].press->setVisible(held);
+        m_lanes[i].press->setColor(m_colors[i]);
     }
 }

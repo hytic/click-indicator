@@ -8,7 +8,7 @@
 	},
 	"id": "hytic.click-indicator",
 	"name": "Click Indicator",
-	"version": "v1.2.1",
+	"version": "v1.3.0",
 	"developer": "hytic",
 	"description": "Shows when to click using a macro, plus your own clicks and CPS.",
 	"settings": {
@@ -22,10 +22,10 @@
 			"description": "Shows the clicks from a macro. Bloodbath is included. For other levels, put a .gdr2 macro in this mod's config folder.",
 			"default": true
 		},
-		"lane-position": {
+		"lane-place": {
 			"type": "string",
 			"name": "Lane Position",
-			"default": "Right",
+			"default": "Center",
 			"one-of": [
 				"Left",
 				"Center",
@@ -172,6 +172,9 @@
 		"files": [
 			"resources/*.gdr2",
 			"resources/*.ogg"
+		],
+		"sprites": [
+			"resources/*.png"
 		]
 	}
 }
